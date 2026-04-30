@@ -1,0 +1,13 @@
+# Large Data
+data/
+*.pth
+*.ckpt
+*.h5
+*.npy
+*.mat
+*.def
+
+# HPC / Slurm logs
+*.out
+*.log
+*.err
