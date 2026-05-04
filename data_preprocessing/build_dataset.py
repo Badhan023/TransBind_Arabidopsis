@@ -12,9 +12,9 @@ GENOME_FILE = "/scratch/bd2866/GreenTF_dataset/TAIR10_GENOME_FASTA"
 
 WINDOW_SIZE = 1000
 
-TRAIN_CHR = ["chr1", "chr2", "chr5"]
-VAL_CHR   = ["chr3"]
-TEST_CHR  = ["chr4"]
+TRAIN_CHR = ["1", "2", "5"]
+VAL_CHR   = ["3"]
+TEST_CHR  = ["4"]
 
 # =========================
 # ONE-HOT ENCODING
@@ -42,7 +42,10 @@ def reverse_complement(seq):
 print("Loading genome...")
 genome = {}
 for record in SeqIO.parse(GENOME_FILE, "fasta"):
-    genome[record.id] = str(record.seq).upper()
+    chrom = record.id.split()[0]   # FIX: handle FASTA header
+    genome[chrom] = str(record.seq).upper()
+
+print("Genome chromosomes:", list(genome.keys()))
 
 # =========================
 # LOAD BED + LABELS
@@ -68,20 +71,24 @@ print("Building sequences...")
 for i, row in bed.iterrows():
 
     chr_name = row["chr"]
-    start = int(row["start"])
-    end = int(row["end"])
+
+    # FIX: normalize chromosome name (chr1 → 1)
+    chr_name = chr_name.replace("chr", "")
 
     if chr_name not in genome:
-        continue  # safety for unexpected chr names
+        continue
+
+    start = int(row["start"])
+    end = int(row["end"])
 
     seq = genome[chr_name]
     chr_len = len(seq)
 
-    # midpoint-based window
+    # midpoint window
     center = (start + end) // 2
     win_start = center - WINDOW_SIZE // 2
 
-    # boundary correction (DeepSEA style)
+    # boundary correction
     if win_start < 0:
         win_start = 0
     if win_start + WINDOW_SIZE > chr_len:
@@ -92,28 +99,23 @@ for i, row in bed.iterrows():
     if len(window_seq) != WINDOW_SIZE:
         continue
 
-    # optional safety (should be unnecessary if pre-filtered)
-    if "N" in window_seq:
-        continue
+    # TEMP: disable N filtering for debugging (enable later if needed)
+    # if "N" in window_seq:
+    #     continue
 
-    # -----------------
     # forward
-    # -----------------
     X.append(one_hot(window_seq))
     y.append(labels[i])
     chroms_expanded.append(chr_name)
 
-    # -----------------
     # reverse complement
-    # -----------------
     rc_seq = reverse_complement(window_seq)
-
     X.append(one_hot(rc_seq))
     y.append(labels[i])
     chroms_expanded.append(chr_name)
 
     if i % 10000 == 0:
-        print(f"{i}/{len(bed)}")
+        print(f"{i}/{len(bed)} | collected: {len(X)}")
 
 # =========================
 # FINAL ARRAYS
@@ -160,7 +162,7 @@ sio.savemat("/scratch/bd2866/TransBind_GreenTF/data/test.mat", {
 })
 
 # =========================
-# SAVE LABEL ORDER (CRITICAL)
+# SAVE LABEL ORDER
 # =========================
 with open("/scratch/bd2866/TransBind_GreenTF/data/label_columns.txt", "w") as f:
     for col in label_cols:
