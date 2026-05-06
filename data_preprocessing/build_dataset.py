@@ -7,7 +7,7 @@ import scipy.io as sio
 # CONFIG
 # =========================
 BED_FILE = "/scratch/bd2866/GreenTF_dataset/GreenTF_bins.bed"
-MATRIX_FILE = "/scratch/bd2866/GreenTF_dataset/matrix_filtered_201_241.tsv"
+MATRIX_FILE = "/scratch/bd2866/GreenTF_dataset/matrix_filtered_241.tsv"
 GENOME_FILE = "/scratch/bd2866/GreenTF_dataset/TAIR10_GENOME_FASTA"
 
 WINDOW_SIZE = 1000

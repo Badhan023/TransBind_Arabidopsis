@@ -1,6 +1,6 @@
 import pandas as pd
 
-df = pd.read_csv("/scratch/bd2866/GreenTF_dataset/matrix_filtered_201_241.tsv", sep="\t")
+df = pd.read_csv("/scratch/bd2866/GreenTF_dataset/matrix_filtered_241.tsv", sep="\t")
 
 bed = []
 for r in df["region"]:
