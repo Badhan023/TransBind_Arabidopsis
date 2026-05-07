@@ -1,7 +1,6 @@
 import os
 import shutil
 import numpy as np
-import scipy.io as sio
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
@@ -20,7 +19,7 @@ torch.set_float32_matmul_precision('medium')
 # ======================================================
 class TransBindDataset(Dataset):
     def __init__(self, X, y):
-        self.X = X
+        self.X = X    # keep as numpy
         self.y = y
 
     def __len__(self):
@@ -28,8 +27,8 @@ class TransBindDataset(Dataset):
 
     def __getitem__(self, idx):
         return (
-            torch.tensor(self.X[idx], dtype=torch.float32),
-            torch.tensor(self.y[idx], dtype=torch.float32)
+            torch.from_numpy(self.X[idx]).float(),
+            torch.from_numpy(self.y[idx]).float()
         )
 
 
@@ -137,7 +136,7 @@ class ProteinAware_TransBind(pl.LightningModule):
         self.criterion = nn.BCEWithLogitsLoss()
 
     def forward(self, x):
-        x = x.transpose(1, 2)  # (B, 4, 1000)
+        x = x.transpose(1, 2)  # (B, 4, 241)
 
         x = F.relu(self.conv1d(x))
         x = self.pool(x)
@@ -186,36 +185,41 @@ class DataModule(pl.LightningDataModule):
         self.data_dir = data_dir
 
     def setup(self, stage=None):
-        train = sio.loadmat(os.path.join(self.data_dir, "train.mat"))
-        valid = sio.loadmat(os.path.join(self.data_dir, "valid.mat"))
 
-        X_train = train["trainxdata"]
-        y_train = train["traindata"]
-
-        X_val = valid["validxdata"]
-        y_val = valid["validdata"]
-
+        print("Loading NPY files (mmap)...")
+    
+        X_train = np.load(os.path.join(self.data_dir, "train_X.npy"), mmap_mode='r')
+        y_train = np.load(os.path.join(self.data_dir, "train_y.npy"), mmap_mode='r')
+    
+        X_val = np.load(os.path.join(self.data_dir, "valid_X.npy"), mmap_mode='r')
+        y_val = np.load(os.path.join(self.data_dir, "valid_y.npy"), mmap_mode='r')
+    
         print("Train:", X_train.shape, y_train.shape)
         print("Val:", X_val.shape, y_val.shape)
-
+    
         self.train_ds = TransBindDataset(X_train, y_train)
         self.val_ds = TransBindDataset(X_val, y_val)
 
     def train_dataloader(self):
         return DataLoader(
             self.train_ds,
-            batch_size=64,
-            shuffle=True,
-            num_workers=4,
-            pin_memory=True
+            batch_size=256,        # large batch to saturate GPU
+            shuffle=True,          # now safe with mmap
+            num_workers=4,         # parallel data loading
+            pin_memory=True,       # faster CPU → GPU transfer
+            persistent_workers=True,  # keep workers alive
+            prefetch_factor=2      # each worker preloads batches
         )
-
+        
     def val_dataloader(self):
         return DataLoader(
             self.val_ds,
-            batch_size=64,
+            batch_size=256,
+            shuffle=False,         # always False for validation
             num_workers=4,
-            pin_memory=True
+            pin_memory=True,
+            persistent_workers=True,
+            prefetch_factor=2
         )
 
 
@@ -231,13 +235,19 @@ def main():
 
     os.makedirs(MODEL_DIR, exist_ok=True)
 
+    print("STEP 1: Creating DataModule")
     data = DataModule(DATA_DIR)
-    data.setup()
 
+    print("STEP 2: Running data.setup()")
+    data.setup()
+    print("STEP 2 DONE")
+
+    print("STEP 3: Creating model")
     model = ProteinAware_TransBind(
         mapping_file=MAPPING_FILE,
         features_dir=FEATURES_DIR
     )
+    print("STEP 3 DONE")
 
     checkpoint_callback = ModelCheckpoint(
         dirpath=MODEL_DIR,
@@ -254,6 +264,7 @@ def main():
         mode="min"
     )
 
+    print("STEP 4: Creating trainer")
     trainer = pl.Trainer(
         max_epochs=60,
         accelerator="gpu" if torch.cuda.is_available() else "cpu",
@@ -261,8 +272,11 @@ def main():
         callbacks=[checkpoint_callback, early_stop_callback],
         log_every_n_steps=50
     )
+    print("STEP 4 DONE")
 
+    print("STEP 5: Starting training")
     trainer.fit(model, data)
+
 
 
 if __name__ == "__main__":

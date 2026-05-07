@@ -10,7 +10,8 @@ BED_FILE = "/scratch/bd2866/GreenTF_dataset/GreenTF_bins.bed"
 MATRIX_FILE = "/scratch/bd2866/GreenTF_dataset/matrix_filtered_241.tsv"
 GENOME_FILE = "/scratch/bd2866/GreenTF_dataset/TAIR10_GENOME_FASTA"
 
-WINDOW_SIZE = 1000
+WINDOW_SIZE = 241
+
 
 TRAIN_CHR = ["1", "2", "5"]
 VAL_CHR   = ["3"]
@@ -84,19 +85,11 @@ for i, row in bed.iterrows():
     seq = genome[chr_name]
     chr_len = len(seq)
 
-    # midpoint window
-    center = (start + end) // 2
-    win_start = center - WINDOW_SIZE // 2
-
-    # boundary correction
-    if win_start < 0:
-        win_start = 0
-    if win_start + WINDOW_SIZE > chr_len:
-        win_start = chr_len - WINDOW_SIZE
-
-    window_seq = seq[win_start:win_start + WINDOW_SIZE]
-
-    if len(window_seq) != WINDOW_SIZE:
+    # use exact BED interval (no expansion)
+    window_seq = seq[start:end]
+    
+    # ensure correct length (should be 241)
+    if len(window_seq) != (end - start):
         continue
 
     # TEMP: disable N filtering for debugging (enable later if needed)

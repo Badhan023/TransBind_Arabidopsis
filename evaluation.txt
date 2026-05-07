@@ -1,0 +1,7 @@
+Evaluation Summary
+==================
+Average ROC AUC: 0.983168
+Average PR AUC: 0.575771
+Median ROC AUC: 0.988266
+Median PR AUC: 0.606880
+Valid TFs: 349/349
