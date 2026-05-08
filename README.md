@@ -9,7 +9,7 @@ micromamba activate transbind-greentf
 
 **Data Preprocessing**
 
-1. Convert input matrix to bed format for the bins
+1. Convert the input matrix to bed format for the bins
 ```
 python3 matrix_to_bed.py
 ```
@@ -22,3 +22,28 @@ python3 build_dataset.py
 bash split_tf_fasta.sh
 ```
 7. TF embedding (ESM-DBP) : follow the original TransBind preprocessing (7_prediction.sh)
+
+**ESM-DBM TF features**
+The TF features and mappings:
+```
+/scratch/bd2866/TransBind_GreenTF/data/processed/tf_features/
+/scratch/bd2866/TransBind_GreenTF/data/processed/tf_to_feature_mapping_exact.json
+```
+
+**Training TransBind**
+```
+cd src/
+python3 train.py
+```
+The output model will be created in the model/ directory.
+
+**Testing**
+```
+cd src/
+python3 test.py
+```
+Outputs:
+```
+evaluation.txt
+transbind_per_tf_results.tsv
+```
